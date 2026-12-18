@@ -1,0 +1,69 @@
+<!doctype html>
+<html data-static="true" lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>科技 Transformer · 尾盘策略</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('strategy-theme') || 'light'; } catch {}</script>
+<link rel="stylesheet" href="static/strategy.css?v=d7475795d09c9846">
+<script src="static/equity.js?v=1c45b0fe228c2547" defer></script>
+<script src="static/price-chart.js?v=bb408482abd7b9ab" defer></script>
+<script src="static/strategy.js?v=2707c1eebc5f5a0e" defer></script>
+</head>
+<body>
+<header><div class="frame top">
+  <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#365cdc"/><path d="M8 24v-7m6 7V11m6 13v-9m6 9V7" stroke="#fff" stroke-width="3" stroke-linecap="round" /></svg>
+  <h1>科技 Transformer</h1>
+  <span class="tag">尾盘模拟</span>
+  <span id="checked" aria-live="polite"></span>
+  <a id="share" target="_blank" rel="noopener noreferrer" hidden>公网版 ↗</a>
+  <button id="theme" title="切换亮色与深色" aria-label="切换亮色与深色"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+</div></header>
+<main class="frame">
+  <p id="notice" role="status">正在读取尾盘记录…</p>
+  <div id="workspace" hidden>
+    <section class="signal" id="signal" aria-label="最近信号"></section>
+    <section class="performance">
+      <div class="lineup">
+        <div><h2>扣费后收益</h2><div id="range" class="sub"></div></div>
+        <div class="segments" id="period" aria-label="统计时间">
+          <button data-days="30">30 天</button><button data-days="60">60 天</button><button data-days="90">90 天</button><button data-days="180">半年</button><button data-days="365" aria-pressed="true">一年</button>
+        </div>
+      </div>
+      <div id="metrics" class="metrics"></div>
+      <div id="guide"><span class="buy">▲</span> 买入　<span class="sell">▼</span> 卖出　<span>点击标记查看 K 线</span></div>
+      <div id="curve"></div>
+      <details id="rules">
+        <summary>当天 14:50 挂单买入，下一个交易日 14:50 卖出 <span>选股与交易规则</span></summary>
+        <dl>
+          <dt>第一名怎么选？</dt>
+          <dd>模型看近 32 个交易日的股价走势、成交量、波动和行业表现。14:50，在符合条件的科技股里，<strong>次日收益评分最高的排第一</strong>。只选这一只，买不到就跳过。</dd>
+          <dt>先筛掉哪些？</dt>
+          <dd>成交额不足 2 亿元、当天涨跌达到 8%，或高低价差不超过最低价的 0.08%，都不入选。剩下的股票，模型预估上涨概率要达到 51%，收益评分要达到 0.12。</dd>
+          <dt>每天都买吗？</dt>
+          <dd>不一定。还要有量价信号，且当天的信号强度至少超过近期约六成的记录。条件不够就空仓。</dd>
+          <dt>怎么算买到？</dt>
+          <dd>按 14:50 的价格挂单。比如挂 10 元，挂单后第一笔成交价不能超过 10 元，且 5 分钟内要有低于 10 元的成交。只碰到 10 元，算没买到。涨停或上一只还没卖出也不买。</dd>
+          <dt>哪天卖？</dt>
+          <dd><strong>买入后的第一个交易日，按 14:50 的价格卖出。</strong>例如周一买，周二卖。周五买，通常周一卖。遇到休市就顺延。卖出时若跌停、缺报价或成交不足 100 股，暂不计算盈亏。</dd>
+          <dt>收益怎么算？</dt>
+          <dd>卖出后才算盈亏。买卖合计扣 <b id="cost">0.15</b>%，每买 1 万元扣 <b id="cost-yuan">15</b> 元。页面上的收益都已扣费。</dd>
+        </dl>
+        <p>14:45–14:50、14:50–14:55 各需成交至少 100 股。模型用历史收盘价训练，评分只用于排名。回测按当前股票名单和 5 分钟行情估算，收益可能偏高，实盘也可能买不到。</p>
+      </details>
+    </section>
+    <section class="history">
+      <div class="lineup">
+        <h2>历史回放</h2>
+        <select id="filter" aria-label="筛选交易记录"></select>
+      </div>
+      <div id="ledger"></div>
+      <div id="pager"></div>
+    </section>
+    <footer>模拟回测仅供研究，历史表现不代表未来收益。</footer>
+  </div>
+</main>
+</body>
+</html>
