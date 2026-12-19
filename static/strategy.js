@@ -31,13 +31,13 @@
     const waiting=l.state==='idle';
     const label=waiting?'空仓':(l.name || stateText[l.state] || '等待更新');
     const detail=l.preview?'14:50 确认':waiting?'没有符合条件的股票':l.name ? l.code+' · '+(l.state==='pending'?'已模拟买入，下一交易日 14:50 卖出':stateText[l.state]) : l.decision;
-    const title=l.preview?'盘中预览':l.live?'盘中信号':'最近信号';
+    const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?'盘中预览':l.live?'盘中信号':'最近信号';
     const stamp=l.price_at || l.quote_at || [l.day,l.time].filter(Boolean).join(' ');
     $('signal').innerHTML=`
       <div><div class="sub">${title}</div>
         <div class="side"><h2>${l.code?`<button data-code="${esc(l.code)}" data-name="${esc(l.name)}">${esc(label)} ↗</button>`:esc(label)}</h2>
         <span>${esc(detail)}</span></div></div>
-      <div class="time">${staticPage && stamp ? '采样 ' : ''}${esc(stamp || '等待更新')}<br>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'挂单价')+' ¥'+money(l.price):'北京时间'}</div>`;
+      <div class="time">${staticPage && (l.price_at || l.quote_at) ? '采样 ' : ''}${esc(stamp || '等待更新')}<br>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'挂单价')+' ¥'+money(l.price):'北京时间'}</div>`;
   }
   function periodStart(end, length) {
     const date = new Date(end+'T00:00:00Z');
@@ -142,6 +142,13 @@
       const res=await fetch(url,{cache:'no-store',signal:request.signal});
       if(!res.ok)throw new Error();
       const next=await res.json();
+      if(next.strategy && !next.strategy.includes('新版增强')){
+        $('workspace').hidden=true;
+        $('notice').hidden=false;
+        $('notice').textContent='正在切换新版增强，等待回放更新…';
+        timer=setTimeout(load,15000);
+        return;
+      }
       const changed=!data||data.revision!==next.revision||data.start!==next.start;
       data=next;
       $('workspace').hidden=false;
