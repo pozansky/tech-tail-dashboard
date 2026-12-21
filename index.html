@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="static/strategy.css?v=d7475795d09c9846">
 <script src="static/equity.js?v=1c45b0fe228c2547" defer></script>
 <script src="static/price-chart.js?v=bb408482abd7b9ab" defer></script>
-<script src="static/strategy.js?v=57100caf642ac51d" defer></script>
+<script src="static/strategy.js?v=89f4c9186686a327" defer></script>
 </head>
 <body>
 <header><div class="frame top">
@@ -36,7 +36,7 @@
       <div id="guide"><span class="buy">▲</span> 买入　<span class="sell">▼</span> 卖出　<span>点击标记查看 K 线</span></div>
       <div id="curve"></div>
       <details id="rules">
-        <summary>当天 14:50 挂单买入，下一个交易日 14:50 卖出 <span>选股与交易规则</span></summary>
+        <summary>当天 14:50 模拟加价买入，下一个交易日 14:50 卖出 <span>选股与交易规则</span></summary>
         <dl>
           <dt>第一名怎么选？</dt>
           <dd>模型看近 32 个交易日的股价走势、成交量、波动和行业表现。14:50，先筛出符合条件的科技股，再结合收益评分和扣费后盈利概率，<strong>综合分最高的排第一</strong>。只选这一只，买不到就跳过。</dd>
@@ -45,7 +45,7 @@
           <dt>每天都买吗？</dt>
           <dd>不一定。还要有量价信号，且当天的信号强度要达到近期第 35 百分位（最多看 60 次）。条件不够就空仓。</dd>
           <dt>怎么算买到？</dt>
-          <dd>按 14:50 的价格挂单。比如挂 10 元，挂单后第一笔成交价不能超过 10 元，且 5 分钟内要有低于 10 元的成交。只碰到 10 元，算没买到。涨停或上一只还没卖出也不买。</dd>
+          <dd>14:50 报价加 0.01 元估算买价。如果随后 5 分钟的开盘价更高，就按更高的价格算。报价或下一笔开盘价涨停、上一笔持仓没卖出时跳过。</dd>
           <dt>哪天卖？</dt>
           <dd><strong>买入后的第一个交易日，按 14:50 的价格卖出。</strong>例如周一买，周二卖。周五买，通常周一卖。遇到休市就顺延。卖出时若跌停、缺报价或成交不足 100 股，暂不计算盈亏。</dd>
           <dt>收益怎么算？</dt>

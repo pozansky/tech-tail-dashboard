@@ -37,7 +37,7 @@
       <div><div class="sub">${title}</div>
         <div class="side"><h2>${l.code?`<button data-code="${esc(l.code)}" data-name="${esc(l.name)}">${esc(label)} ↗</button>`:esc(label)}</h2>
         <span>${esc(detail)}</span></div></div>
-      <div class="time">${staticPage && (l.price_at || l.quote_at) ? '采样 ' : ''}${esc(stamp || '等待更新')}<br>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'挂单价')+' ¥'+money(l.price):'北京时间'}</div>`;
+      <div class="time">${staticPage && (l.price_at || l.quote_at) ? '采样 ' : ''}${esc(stamp || '等待更新')}<br>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'信号价')+' ¥'+money(l.price):'北京时间'}</div>`;
   }
   function periodStart(end, length) {
     const date = new Date(end+'T00:00:00Z');
@@ -81,7 +81,7 @@
     const filled=r.state==='filled' && Number.isFinite(r.net);
     const buyDate=fmtDate(r.buy_day);
     const sellDate=filled?fmtDate(r.sell_day):'—';
-    const priceNote=r.code ? `<span class="mobile">挂价 ${money(r.buy)}${filled?'　卖价 '+money(r.sell):''}</span>` : '';
+    const priceNote=r.code ? `<span class="mobile">买价 ${money(r.buy)}${filled?'　卖价 '+money(r.sell):''}</span>` : '';
     return `<details class="record"><summary class="cols">
       <span class="name">${esc(r.name||stateText[r.state])}<small>${esc(r.code)}</small></span>
       <span>${buyDate}<small class="mobile">${filled?'卖 '+sellDate:''}</small></span>
@@ -89,7 +89,7 @@
       <span class="amount ${tone(r.net)}">${filled?pct(r.net):esc(stateText[r.state])}</span>
       <i class="chevron"></i>
       </summary><div class="explain">${priceNote}<span>${esc(r.decision)}</span>
-      ${r.code?`<span>后五分钟开盘 ${money(r.first)}　最低 ${money(r.low)}</span>
+      ${r.code?`<span>14:50 报价 ${money(r.reference)}　后五分钟开盘 ${money(r.first)}　最低 ${money(r.low)}</span>
         <button data-code="${esc(r.code)}" data-name="${esc(r.name)}" data-buy-day="${esc(r.buy_day)}">查看 K 线 ↗</button>`:''}
       </div></details>`;
   }
@@ -97,7 +97,7 @@
     const rows=visible.filter(r=>filter==='all'||r.state===filter).reverse();
     const pages=Math.ceil(rows.length/size);
     page=Math.max(0,Math.min(page,pages-1));
-    const head=`<div class="cols head"><span>股票</span><span>信号日</span><span>挂单价</span><span>卖出日</span><span>卖出价</span><span>净收益</span><i></i></div>`;
+    const head=`<div class="cols head"><span>股票</span><span>信号日</span><span>模拟买价</span><span>卖出日</span><span>卖出价</span><span>净收益</span><i></i></div>`;
     $('ledger').innerHTML=rows.length ? head+rows.slice(page*size,(page+1)*size).map(record).join('') :
       '<p class="empty">该时段没有符合条件的记录</p>';
     $('pager').innerHTML=pages>1?`<button data-step="-1" ${page?'':'disabled'}>上一页</button>${page+1} / ${pages}<button data-step="1" ${page+1<pages?'':'disabled'}>下一页</button>`:'';
