@@ -48,6 +48,52 @@
     }
     return {gains,rates,dips,counts,n,wins,net:n ? (balance-1)*100 : null, loss:n ? dd*100 : null};
   }
+  function opinionButton(code,name,day='') {
+    return `<button type="button" class="opinion" data-opinion="${esc(code)}" data-name="${esc(name)}" data-day="${esc(day)}" aria-haspopup="dialog">首席观点</button>`;
+  }
+  let opinionRequest;
+  async function opinions({opinion:code,name,day}) {
+    const modal=$('chief'), list=$('chief-list'), info=$('chief-info');
+    const then=$('chief-then'), now=$('chief-now');
+    $('chief-title').textContent=name+' · '+code+'　首席观点';
+    $('chief-period').hidden=true;
+    list.textContent='正在查询观点…';
+    info.textContent=staticPage?'公网仅显示摘要':'本机可展开全文';
+    if(!modal.open)modal.showModal();
+    opinionRequest?.abort();
+    const request=opinionRequest=new AbortController();
+    const timeout=setTimeout(()=>request.abort(),48000);
+    try {
+      const url=staticPage?'data/opinions/'+code+'.json?t='+Math.floor(Date.now()/60000):'/api/chief?code='+code;
+      const res=await fetch(url,{cache:'no-store',signal:request.signal,headers:staticPage?{}:{'X-Dashboard':'1'}});
+      if(request!==opinionRequest)return;
+      if(!res.ok){
+        list.textContent=staticPage?'该股票的摘要尚未同步。':(await res.json()).error;
+        return;
+      }
+      const rows=await res.json();
+      if(request!==opinionRequest)return;
+      const summaryOnly=staticPage||Boolean(rows[0]?.summary);
+      function display(historical) {
+        const cutoff=day+' 14:50:00';
+        const notes=rows.filter(r=>!historical||r.time<=cutoff).slice(0,3);
+        then.setAttribute('aria-pressed',String(historical));
+        now.setAttribute('aria-pressed',String(!historical));
+        info.textContent=(historical?'截至 '+day+' 14:50':'最新发布')+' · 北京时间 · '+(staticPage?'摘要':summaryOnly?'全文暂不可用，显示缓存摘要':'全文')+' · 不参与选股';
+        list.innerHTML=notes.map((r,i)=>`<details ${i?'':'open'}><summary><time>${esc(r.time)}</time><b>${esc(r.title)}</b></summary><p>${esc(summaryOnly?r.summary:r.body)}</p></details>`).join('');
+        if(!notes.length)list.textContent=historical?'买入前暂无可用观点，可切换到最新观点。':'暂无相关观点。';
+        list.scrollTop=0;
+      }
+      $('chief-period').hidden=!day;
+      then.onclick=()=>display(true);
+      now.onclick=()=>display(false);
+      display(Boolean(day));
+    } catch {
+      if(request===opinionRequest)list.textContent='观点加载失败，请关闭后重试。';
+    } finally { clearTimeout(timeout); }
+  }
+  $('chief-close').onclick=()=>$('chief').close();
+  $('chief').onclose=()=>opinionRequest?.abort();
   function signal() {
     const l=data.latest;
     const waiting=l.state==='idle';
@@ -58,7 +104,7 @@
     $('signal').innerHTML=`
       <div><div class="sub">${title}</div>
         <div class="side"><h2>${l.code?`<button data-code="${esc(l.code)}" data-name="${esc(l.name)}">${esc(label)} ↗</button>`:esc(label)}</h2>
-        <span>${esc(detail)}</span></div></div>
+        <span>${esc(detail)}</span></div>${l.code?opinionButton(l.code,l.name):''}</div>
       <div class="time">${staticPage && (l.price_at || l.quote_at) ? '采样 ' : ''}${esc(stamp || '等待更新')}<span>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'信号价')+' ¥'+money(l.price):'北京时间'}</span></div>`;
   }
   function periodStart(end, length) {
@@ -110,7 +156,7 @@
       <span>${buyDate}<small class="mobile">${filled?'卖 '+sellDate:''}</small></span>
       <span>${money(r.buy)}</span><span>${sellDate}</span><span>${money(r.sell)}</span>
       <span class="amount ${tone(r.net)}">${filled?pct(r.net):esc(stateText[r.state])}</span>
-      <i class="chevron"></i>
+      <span class="opinion-cell">${filled?opinionButton(r.code,r.name,r.buy_day):''}</span><i class="chevron"></i>
       </summary><div class="explain">${priceNote}<span>${esc(r.decision)}</span>
       ${r.code?`<span>14:50 报价 ${money(r.reference)}　后五分钟开盘 ${money(r.first)}　最低 ${money(r.low)}</span>
         <button data-code="${esc(r.code)}" data-name="${esc(r.name)}" data-buy-day="${esc(r.buy_day)}">查看 K 线 ↗</button>`:''}
@@ -120,7 +166,7 @@
     const rows=visible.filter(r=>filter==='all'||r.state===filter).reverse();
     const pages=Math.ceil(rows.length/size);
     page=Math.max(0,Math.min(page,pages-1));
-    const head=`<div class="cols head"><span>股票</span><span>信号日</span><span>模拟买价</span><span>卖出日</span><span>卖出价</span><span>净收益</span><i></i></div>`;
+    const head=`<div class="cols head"><span>股票</span><span>信号日</span><span>模拟买价</span><span>卖出日</span><span>卖出价</span><span>净收益</span><span class="opinion-cell">研究</span><i></i></div>`;
     $('ledger').innerHTML=rows.length ? head+rows.slice(page*size,(page+1)*size).map(record).join('') :
       '<p class="empty">该时段没有符合条件的记录</p>';
     $('pager').innerHTML=pages>1?`<button data-step="-1" ${page?'':'disabled'}>上一页</button>${page+1} / ${pages}<button data-step="1" ${page+1<pages?'':'disabled'}>下一页</button>`:'';
@@ -136,6 +182,11 @@
   document.addEventListener('click',e=>{
     const btn=e.target.closest('button');
     if(!btn)return;
+    if(btn.dataset.opinion) {
+      e.preventDefault();
+      opinions(btn.dataset);
+      return;
+    }
     if(btn.dataset.code) {
       const l=data.latest;
       const trade=btn.dataset.buyDay

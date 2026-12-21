@@ -7,10 +7,10 @@
 <meta http-equiv="Cache-Control" content="no-store">
 <title>科技 Transformer · 新版增强</title>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('strategy-theme') || 'light'; } catch {}</script>
-<link rel="stylesheet" href="static/strategy.css?v=707ecbb4201970b8">
+<link rel="stylesheet" href="static/strategy.css?v=20565e7cb4eb260e">
 <script src="static/equity.js?v=e2fbc3bc85fee5de" defer></script>
 <script src="static/price-chart.js?v=bb408482abd7b9ab" defer></script>
-<script src="static/strategy.js?v=a11551142a035b5f" defer></script>
+<script src="static/strategy.js?v=ca8db00afa70d110" defer></script>
 </head>
 <body>
 <header><div class="frame top">
@@ -80,5 +80,13 @@
     <footer>模拟回测仅供研究，历史表现不代表未来收益。</footer>
   </div>
 </main>
+<dialog id="chief" aria-labelledby="chief-title">
+  <div class="lineup"><h2 id="chief-title">首席观点</h2><button id="chief-close" aria-label="关闭观点">×</button></div>
+  <div id="chief-period" class="segments">
+    <button id="chief-then">买入时</button><button id="chief-now">最新观点</button>
+  </div>
+  <p id="chief-info"></p>
+  <div id="chief-list" aria-live="polite"></div>
+</dialog>
 </body>
 </html>
