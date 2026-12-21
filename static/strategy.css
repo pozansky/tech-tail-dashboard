@@ -107,6 +107,8 @@ select{font-size:13px;background:var(--surface);border:1px solid var(--line);bor
 .cols strong{font-weight:620}
 .cols.head span{white-space:nowrap}
 .cols .name{font-weight:600}
+.chart-name{padding:0;color:var(--accent);font-weight:600;text-align:left}
+.chart-name:hover{text-decoration:underline}
 .cols small{font-size:12px;font-weight:400}
 .cols small:not(.mobile){display:block}
 .cols .amount{font-weight:650;font-size:15px}

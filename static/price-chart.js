@@ -79,6 +79,11 @@
         display:inline-block; content:''; vertical-align:middle; height:2px; width:12px;
         border-radius:1px; margin-right:5px; background:currentColor;
       }
+      #price-chart .pc-layers {display:flex;align-items:center;gap:5px 7px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+      #price-chart .pc-layers small {font-size:11px;color:var(--pc-sub)}
+      #price-chart .pc-layers button {padding:3px 7px;border:1px solid var(--pc-grid);font-size:12px}
+      #price-chart .pc-layers button[aria-pressed=true] {color:var(--layer);border-color:currentColor;background:color-mix(in srgb,currentColor 7%,transparent)}
+      #price-chart .pc-layers button:before {content:'';display:inline-block;width:10px;border-bottom:2px solid currentColor;vertical-align:middle;margin-right:4px}
       #price-chart .pc-plot {
         position:relative; margin:8px 0; height:clamp(235px,51vh,495px);
         user-select:none; touch-action:none; cursor:crosshair;
@@ -102,7 +107,12 @@
         #price-chart .pc-stats { font-size:12px; gap:6px 12px }
         #price-chart .pc-ma { font-size:11px; gap:8px }
         #price-chart .pc-ma span::before { width:8px; margin-right:3px }
-        #price-chart .pc-plot { height:clamp(240px,44vh,415px) }
+        #price-chart .pc-layers {display:flex;align-items:center;gap:5px 7px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+      #price-chart .pc-layers small {font-size:11px;color:var(--pc-sub)}
+      #price-chart .pc-layers button {padding:3px 7px;border:1px solid var(--pc-grid);font-size:12px}
+      #price-chart .pc-layers button[aria-pressed=true] {color:var(--layer);border-color:currentColor;background:color-mix(in srgb,currentColor 7%,transparent)}
+      #price-chart .pc-layers button:before {content:'';display:inline-block;width:10px;border-bottom:2px solid currentColor;vertical-align:middle;margin-right:4px}
+      #price-chart .pc-plot { height:clamp(240px,44vh,415px) }
       }
     `;
     document.head.append(style);
@@ -183,6 +193,7 @@
           <div class="pc-ma">${periods.map(n => `<span style="color:var(--pc-ma${n})"></span>`).join('')}
             <button class="pc-minutes" hidden>查看买入后 5 分钟 ↗</button>
           </div>
+          <div class="pc-layers" hidden><small></small></div>
           <div class="pc-plot" role="slider" aria-label="行情，左右方向键切换" tabindex="0"></div>
           <div class="pc-foot"><span></span><span>滑动或用 ← → 查看行情</span></div>
         </div>
@@ -195,6 +206,58 @@
     const legends = [...dialog.querySelectorAll('.pc-ma span')];
     let all = [], minutes = [], bars = [], unit = '手', days = located ? 36 : 60, index = -1, geometry;
     let raw = false, offset = 0, focus = 0;
+    const layers = [];
+    const tools = find('.pc-layers');
+    function initLayers(chart) {
+      if(!raw || !chart?.layers?.length || chart.as_of>trade.buy_day)return;
+      const colors=['#1381e6','#e47518','#099b85','#ce4a8d','#885ed5','#478a23','#a45d38','#7186a7'];
+      const dates=new Map(all.map((b,i)=>[b.day,i]));
+      find('.pc-layers small').textContent='画线截至 '+chart.as_of.slice(5)+(chart.as_of===trade.buy_day?' 14:50':' 收盘');
+      for(const item of chart.layers) {
+        const shapes=item.shapes.map(s=>({...s,i:dates.get(s.start),j:dates.get(s.end)}))
+          .filter(s=>s.i<s.j && s.end<=chart.as_of && Number.isFinite(s.a) && Number.isFinite(s.b));
+        if(!shapes.length)continue;
+        const button=document.createElement('button');
+        const layer={shapes,color:colors[layers.length%colors.length],on:layers.length<2};
+        button.textContent=item.label;
+        button.style.cssText='--layer:'+layer.color;
+        button.setAttribute('aria-pressed',String(layer.on));
+        button.onclick=()=>{
+          layer.on=!layer.on;
+          button.setAttribute('aria-pressed',String(layer.on));
+          draw();
+        };
+        tools.append(button);
+        layers.push(layer);
+      }
+    }
+    function visibleLayers(){
+      return layers.filter(l=>l.on).map(layer=>({
+        color:layer.color,
+        shapes:layer.shapes.flatMap(s=>{
+          const start=Math.max(offset,s.i), end=Math.min(offset+bars.length-1,s.j);
+          if(end<=start)return [];
+          const at=i=>s.a+(s.b-s.a)*(i-s.i)/(s.j-s.i);
+          return [{i:start-offset,j:end-offset,zone:s.zone,a:s.zone?s.a:at(start),b:s.zone?s.b:at(end)}];
+        })
+      }));
+    }
+    function drawLayers(active,x,y) {
+      return active.map(({color,shapes})=>{
+        const lines=shapes.filter(s=>!s.zone);
+        let svg='';
+        if(lines.length===2) {
+          const [a,b]=lines;
+          svg+=`<polygon points="${x(a.i)},${y(a.a)} ${x(a.j)},${y(a.b)} ${x(b.j)},${y(b.b)} ${x(b.i)},${y(b.a)}" fill="${color}" fill-opacity=".065" stroke="none"/>`;
+        }
+        for(const s of shapes){
+          svg+=s.zone
+            ? `<rect x="${x(s.i)}" y="${y(s.b)}" width="${x(s.j)-x(s.i)}" height="${Math.max(1,y(s.a)-y(s.b))}" fill="${color}" fill-opacity=".1" stroke-dasharray="5 3"/>`
+            : `<path d="M${x(s.i)} ${y(s.a)}L${x(s.j)} ${y(s.b)}" stroke-width="2" stroke-linecap="round"/>`;
+        }
+        return `<g class="pc-stocky" stroke="${color}" fill="none">${svg}</g>`;
+      }).join('');
+    }
     const events = [];
     if (located) events.push({key:'buy', label:'买', date:trade.buy_day, value:trade.buy, color:'var(--pc-red)'});
     if (filled) events.push({key:'sell', label:'卖', date:trade.sell_day, value:trade.sell, color:'var(--pc-green)'});
@@ -266,6 +329,9 @@
       const base = h - 23, volumeTop = bottom + (marks.length ? 38 : 21);
       const maxVolume = Math.max(1, ...bars.map(row => row.volume));
       const values = bars.flatMap(bar => [bar.high, bar.low, ...periods.map(n => bar[n])]).filter(Number.isFinite);
+      tools.hidden=intraday||!layers.length;
+      const activeLayers=intraday?[]:visibleLayers();
+      for(const layer of activeLayers)for(const s of layer.shapes)values.push(s.a,s.b);
       const min = Math.min(...values), max = Math.max(...values);
       const padding = Math.max((max - min) * .055, .02);
       const lower = Math.max(0, min - padding), upper = max + padding;
@@ -322,6 +388,7 @@
         const points = bars.map((bar, i) => bar[n] == null ? '' : x(i) + ',' + y(bar[n])).join(' ');
         if (points.trim()) html += `<polyline points="${points}" fill="none" stroke="var(--pc-ma${n})" stroke-width="1.35" stroke-linejoin="round"/>`;
       }
+      html+=drawLayers(activeLayers,x,y);
       // Keep labels on opposite sides even when consecutive dates are only a pixel apart.
       for (const mark of marks) {
         const bar = bars[mark.i], xx = x(mark.i);
@@ -412,6 +479,7 @@
       raw = located && data.bars.every(bar => ['open','high','low','close'].every(k => Number(bar['raw_' + k]) > 0));
       all = prepare(data.bars, false, raw);
       if (!all.length) throw new Error();
+      if(located)initLayers(data.stocky?.[trade.buy_day]);
       if (located && Array.isArray(data.minutes)) {
         // Static exports combine every trade in a single file per ticker.
         // Filter before deriving averages so earlier trades cannot leak into this chart.

@@ -152,7 +152,7 @@
     const sellDate=filled?fmtDate(r.sell_day):'—';
     const priceNote=r.code ? `<span class="mobile">买价 ${money(r.buy)}${filled?'　卖价 '+money(r.sell):''}</span>` : '';
     return `<details class="record"><summary class="cols">
-      <span class="name">${esc(r.name||stateText[r.state])}<small>${esc(r.code)}</small></span>
+      <span class="name">${filled?`<button class="chart-name" data-code="${esc(r.code)}" data-name="${esc(r.name)}" data-buy-day="${esc(r.buy_day)}" title="查看画线 K 线">${esc(r.name)} ↗</button>`:esc(r.name||stateText[r.state])}<small>${esc(r.code)}</small></span>
       <span>${buyDate}<small class="mobile">${filled?'卖 '+sellDate:''}</small></span>
       <span>${money(r.buy)}</span><span>${sellDate}</span><span>${money(r.sell)}</span>
       <span class="amount ${tone(r.net)}">${filled?pct(r.net):esc(stateText[r.state])}</span>
@@ -188,6 +188,7 @@
       return;
     }
     if(btn.dataset.code) {
+      e.preventDefault();
       const l=data.latest;
       const trade=btn.dataset.buyDay
         ? visible.find(r=>r.buy_day===btn.dataset.buyDay && r.code===btn.dataset.code)
