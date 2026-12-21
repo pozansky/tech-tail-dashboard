@@ -203,7 +203,7 @@
           stroke="${value ? line : muted}" opacity="${value ? .75 : .65}" ${value ? '' : 'stroke-dasharray="4 4"'}/>
         <text x="${left-9}" y="${y(value)+4}" text-anchor="end">${label}</text>`).join('');
       const multiYear = points[0].day.slice(0,4) !== points[end].day.slice(0,4);
-      const labelCount = Math.min(points.length, Math.max(2, Math.floor((right-left) / (multiYear ? 95 : 69))));
+      const labelCount = Math.min(points.length, Math.max(2, Math.floor((right-left) / (multiYear ? 105 : 92))));
       const labels = Array.from({length:labelCount}, (_, n) => {
         const i = Math.round(n * end / Math.max(labelCount-1,1));
         const day = points[i].day;
@@ -212,13 +212,13 @@
         return `<text x="${x(i)}" y="${height-6}" text-anchor="${align}">${stamp}</text>`;
       }).join('');
       svg.innerHTML = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="${blue}" stop-opacity=".20"/>
+          <stop offset="0" stop-color="${blue}" stop-opacity=".26"/>
           <stop offset="1" stop-color="${blue}" stop-opacity=".025"/>
         </linearGradient></defs>
         <g fill="${muted}" font-size="11">${grid}${labels}</g>
         <path d="${path}L${x(end)},${y(0)}H${left}Z" fill="url(#${id})"/>
-        <path d="${path}" fill="none" stroke="${blue}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        <circle cx="${x(end)}" cy="${y(points[end].gain)}" r="3.6" fill="${blue}" stroke="${surface}" stroke-width="1.5"/>
+        <path d="${path}" fill="none" stroke="${blue}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${x(end)}" cy="${y(points[end].gain)}" r="9" fill="${blue}" opacity=".14"/><circle cx="${x(end)}" cy="${y(points[end].gain)}" r="4.5" fill="${blue}" stroke="${surface}" stroke-width="1.5"/>
         ${markersHTML()}
         <g class="equity-cursor" pointer-events="none"></g>`;
       cursor = svg.lastElementChild;

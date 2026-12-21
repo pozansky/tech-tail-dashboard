@@ -7,16 +7,17 @@
 <meta http-equiv="Cache-Control" content="no-store">
 <title>科技 Transformer · 新版增强</title>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('strategy-theme') || 'light'; } catch {}</script>
-<link rel="stylesheet" href="static/strategy.css?v=d7475795d09c9846">
-<script src="static/equity.js?v=1c45b0fe228c2547" defer></script>
+<link rel="stylesheet" href="static/strategy.css?v=707ecbb4201970b8">
+<script src="static/equity.js?v=e2fbc3bc85fee5de" defer></script>
 <script src="static/price-chart.js?v=bb408482abd7b9ab" defer></script>
-<script src="static/strategy.js?v=89f4c9186686a327" defer></script>
+<script src="static/strategy.js?v=a11551142a035b5f" defer></script>
 </head>
 <body>
 <header><div class="frame top">
-  <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#365cdc"/><path d="M8 24v-7m6 7V11m6 13v-9m6 9V7" stroke="#fff" stroke-width="3" stroke-linecap="round" /></svg>
-  <h1>新版增强</h1>
-  <span class="tag">科技 Transformer · 尾盘模拟</span>
+  <svg class="brand" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#124de2"/><path fill="#fff" d="M7 24V14l6-4v10zm8 4V12l6-4v16z"/><path fill="#8beaff" d="M23 22V10l6-4v12z"/></svg>
+  <h1>科技 Transformer</h1>
+  <span class="tag">新版增强</span>
+  <span class="sim">尾盘模拟</span>
   <span id="checked" aria-live="polite"></span>
   <a id="share" target="_blank" rel="noopener noreferrer" hidden>公网版 ↗</a>
   <button id="theme" title="切换亮色与深色" aria-label="切换亮色与深色"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
@@ -24,19 +25,33 @@
 <main class="frame">
   <p id="notice" role="status">正在读取尾盘记录…</p>
   <div id="workspace" hidden>
-    <section class="signal" id="signal" aria-label="最近信号"></section>
-    <section class="performance">
+
+    <section class="overview">
       <div class="lineup">
-        <div><h2>扣费后收益</h2><div id="range" class="sub"></div></div>
+        <div class="heading"><h2>策略概览</h2><div id="range" class="sub"></div></div>
         <div class="segments" id="period" aria-label="统计时间">
           <button data-days="30">30 天</button><button data-days="60">60 天</button><button data-days="90">90 天</button><button data-days="180">半年</button><button data-days="365" aria-pressed="true">一年</button>
         </div>
       </div>
-      <div id="metrics" class="metrics"></div>
-      <div id="guide"><span class="buy">▲</span> 买入　<span class="sell">▼</span> 卖出　<span>点击标记查看 K 线</span></div>
+      <div class="summary-grid">
+        <section class="signal" aria-label="当前信号">
+          <svg id="waves" viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="signal"></div>
+        </section>
+        <div id="metrics" class="metrics"></div>
+      </div>
+    </section>
+    <section class="performance">
+      <div class="lineup chart-top">
+        <h2>累计净收益曲线</h2>
+        <div id="guide">
+          <span class="legend"><span class="buy">▲</span> 买入　<span class="sell">▼</span> 卖出</span>
+          <button id="marks" aria-pressed="false" aria-controls="curve" title="显示买卖点，点击标记查看 K 线">买卖点<i></i></button>
+        </div>
+      </div>
       <div id="curve"></div>
       <details id="rules">
-        <summary>当天 14:50 模拟加价买入，下一个交易日 14:50 卖出 <span>选股与交易规则</span></summary>
+        <summary><b>14:50 模拟加价买入，<em>下一个交易日 14:50 卖出</em></b><span>选股与交易规则</span></summary>
         <dl>
           <dt>第一名怎么选？</dt>
           <dd>模型看近 32 个交易日的股价走势、成交量、波动和行业表现。14:50，先筛出符合条件的科技股，再结合收益评分和扣费后盈利概率，<strong>综合分最高的排第一</strong>。只选这一只，买不到就跳过。</dd>

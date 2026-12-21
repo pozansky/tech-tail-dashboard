@@ -15,7 +15,28 @@
   const fmtDate = s => s ? '<span class="full-year">'+esc(s.slice(0,5))+'</span>'+esc(s.slice(5)) : '—';
   let data, days=365, filter='filled', page=0, visible=[], timer, busy=false;
   const size=10;
+  // Decorative contour lines belong to the signal card only.
+  $('waves').innerHTML=Array.from({length:39},(_,i)=>
+    `<path d="M-12 ${100+i*2} C95 ${32+i*4},157 ${218-i*2},240 ${87+i*1.5} S345 ${2+i*3},393 ${50+i*2}" fill="none" stroke="${i%4?'#6ebcff':'#85eaff'}" stroke-width=".8" opacity="${.82-i*.016}"/>`).join('');
+  const marks=$('marks');
+  function showMarks(on) {
+    marks.setAttribute('aria-pressed',String(on));
+    $('curve').dataset.marks=$('guide').dataset.marks=String(on);
+  }
+  showMarks(false);
+  marks.onclick=()=>showMarks($('curve').dataset.marks!=='true');
+
+  function spark(values, color, id) {
+    if(!values.length)return '';
+    const lo=Math.min(...values), span=Math.max(...values)-lo;
+    const points=values.map((v,i)=>[i*160/Math.max(1,values.length-1),span?29-26*(v-lo)/span:16]);
+    const d=points.map(([x,y],i)=>(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join('');
+    return `<svg viewBox="0 0 160 36" preserveAspectRatio="none" aria-hidden="true" style="color:${color}">
+      <defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".20"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+      <path d="${d}V36H0Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  }
   function metrics(rows) {
+    const gains=[0], rates=[], dips=[0], counts=[0];
     let balance=1, peak=1, dd=0, n=0, wins=0;
     for(const row of rows) {
       if(row.state!=='filled'||!Number.isFinite(row.net))continue;
@@ -23,21 +44,22 @@
       peak=Math.max(peak,balance);
       dd=Math.min(dd,balance/peak-1);
       n++; if(row.net>0)wins++;
+      gains.push(balance-1); rates.push(wins/n); dips.push(balance/peak-1); counts.push(wins);
     }
-    return {n,wins,net:n ? (balance-1)*100 : null, loss:n ? dd*100 : null};
+    return {gains,rates,dips,counts,n,wins,net:n ? (balance-1)*100 : null, loss:n ? dd*100 : null};
   }
   function signal() {
     const l=data.latest;
     const waiting=l.state==='idle';
     const label=waiting?'空仓':(l.name || stateText[l.state] || '等待更新');
-    const detail=l.preview?'14:50 确认':waiting?'没有符合条件的股票':l.name ? l.code+' · '+(l.state==='pending'?'已模拟买入，下一交易日 14:50 卖出':stateText[l.state]) : l.decision;
-    const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?'盘中预览':l.live?'盘中信号':'最近信号';
+    const detail=l.preview?'14:50 确认':waiting?'未达入选条件':l.name ? l.code+' · '+(l.state==='pending'?'已模拟买入，下一交易日 14:50 卖出':stateText[l.state]) : l.decision;
+    const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?'盘中预览':l.live?'盘中信号':l.day===data.checked_at?.slice(0,10)?'今日信号':'最近信号';
     const stamp=l.price_at || l.quote_at || [l.day,l.time].filter(Boolean).join(' ');
     $('signal').innerHTML=`
       <div><div class="sub">${title}</div>
         <div class="side"><h2>${l.code?`<button data-code="${esc(l.code)}" data-name="${esc(l.name)}">${esc(label)} ↗</button>`:esc(label)}</h2>
         <span>${esc(detail)}</span></div></div>
-      <div class="time">${staticPage && (l.price_at || l.quote_at) ? '采样 ' : ''}${esc(stamp || '等待更新')}<br>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'信号价')+' ¥'+money(l.price):'北京时间'}</div>`;
+      <div class="time">${staticPage && (l.price_at || l.quote_at) ? '采样 ' : ''}${esc(stamp || '等待更新')}<span>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'信号价')+' ¥'+money(l.price):'北京时间'}</span></div>`;
   }
   function periodStart(end, length) {
     const date = new Date(end+'T00:00:00Z');
@@ -57,10 +79,11 @@
     const start=lower<data.start?data.start:lower;
     visible=data.rows.filter(r=>r.buy_day>=start && r.sell_day<=data.as_of);
     const s=metrics(visible);
-    const stat=(name,value,cls='')=>`<div class="metric"><span>${name}</span><strong class="${cls}">${value}</strong></div>`;
-    $('metrics').innerHTML=stat('累计净收益',pct(s.net),tone(s.net))+
-      stat('胜率',s.n ? (100*s.wins/s.n).toFixed(1)+'%' : '—')+
-      stat('最大回撤',pct(s.loss),tone(s.loss))+stat('盈利 / 成交',s.wins+' / '+s.n);
+    const stat=(name,value,cls,mini,description)=>`<div class="metric" title="${description}"><span>${name}</span><strong class="${cls}">${value}</strong>${s.n?mini:''}</div>`;
+    $('metrics').innerHTML=stat('累计净收益',pct(s.net),tone(s.net),spark(s.gains,'var(--'+(tone(s.net)||'accent')+')','net-mini'),'每笔结算后的累计净收益')+
+      stat('胜率',s.n ? (100*s.wins/s.n).toFixed(1)+'%' : '—','',spark(s.rates,'var(--accent)','win-mini'),'每笔结算后的累计胜率')+
+      stat('最大回撤',pct(s.loss),tone(s.loss),spark(s.dips,'var(--down)','dd-mini'),'每笔结算时相对前期高点的回撤')+
+      stat('盈利 / 成交',s.wins+' / '+s.n,'',spark(s.counts,'var(--violet)','count-mini'),'累计盈利笔数变化');
     const from=data.start ? start : visible[0]?.buy_day;
     $('range').textContent=visible.length ? from+' 至 '+data.as_of : '该时段暂无数据';
     if(Number.isFinite(data.cost)) {
