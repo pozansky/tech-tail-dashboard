@@ -94,12 +94,25 @@
   }
   $('chief-close').onclick=()=>$('chief').close();
   $('chief').onclose=()=>opinionRequest?.abort();
+  let cutoffTimer;
   function signal() {
+    clearTimeout(cutoffTimer);
     const l=data.latest;
+    const cutoff=Date.parse(l.day+'T14:50:00+08:00');
+    const remaining=cutoff-Date.now();
+    if(l.preview && remaining>0){
+      // Expire the card even when the network is down or Pages is still building.
+      cutoffTimer=setTimeout(()=>{signal();load();},remaining);
+    }
+    if((l.preview && remaining<=0) ||
+       (!l.live && !l.preview && l.state==='idle' && data.as_of<l.day && data.mode==='dashboard')){
+      $('signal').innerHTML='<div><div class="sub">14:50 正式信号</div><div class="side"><h2>等待确认</h2><span>预选已结束，正式结果尚未同步</span></div></div>';
+      return;
+    }
     const waiting=l.state==='idle';
     const label=waiting?'空仓':(l.name || stateText[l.state] || '等待更新');
     const detail=l.preview?'14:50 确认':waiting?'未达入选条件':l.name ? l.code+' · '+(l.state==='pending'?'已模拟买入，下一交易日 14:50 卖出':stateText[l.state]) : l.decision;
-    const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?'盘中预览':l.live?'盘中信号':l.day===data.checked_at?.slice(0,10)?'今日信号':'最近信号';
+    const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?'盘中预览 · 可能变化':l.live?'14:50 正式信号 · 已锁定':l.day===data.checked_at?.slice(0,10)?'今日信号':'最近信号';
     const stamp=l.price_at || l.quote_at || [l.day,l.time].filter(Boolean).join(' ');
     $('signal').innerHTML=`
       <div><div class="sub">${title}</div>
@@ -224,13 +237,19 @@
         timer=setTimeout(load,15000);
         return;
       }
+      // A delayed CDN response must never roll a confirmed pick back to a preview.
+      if(data?.latest.live && !data.latest.preview && data.latest.day===next.latest.day &&
+         (next.latest.preview || next.latest.code!==data.latest.code || next.checked_at<data.checked_at)){
+        timer=setTimeout(load,staticPage?60000:20000);
+        return;
+      }
       const changed=!data||data.revision!==next.revision||data.start!==next.start;
       data=next;
       $('workspace').hidden=false;
       const stale=data.as_of<data.target || data.daily_error;
       const missing=data.mode==='dashboard' && !data.latest.live && data.as_of<data.checked_at?.slice(0,10);
       const message=data.sample_error || (missing&&!data.sampling&&data.checked_at.slice(11,16)>'14:50')
-        ? '最新分时行情尚未核实，保留上次信号。'
+        ? '最新分时行情尚未核实，等待更新。'
         : stale?(!staticPage && data.updating?'正在更新行情':'等待行情更新')+'，当前结算至 '+data.as_of:'';
       $('notice').hidden=!message;
       $('notice').textContent=message;
@@ -261,7 +280,7 @@
       timer=setTimeout(load,60000);
     }finally{clearTimeout(timeout);busy=false;}
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data)signal();load();}});
   window.addEventListener('focus',load);
   load();
 })();
