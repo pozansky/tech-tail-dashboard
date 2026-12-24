@@ -111,8 +111,8 @@
     }
     const waiting=l.state==='idle';
     const label=waiting?'空仓':(l.name || stateText[l.state] || '等待更新');
-    const detail=l.preview?'14:50 确认':waiting?'未达入选条件':l.name ? l.code+' · '+(l.state==='pending'?'已模拟买入，下一交易日 14:50 卖出':stateText[l.state]) : l.decision;
-    const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?'盘中预览 · 可能变化':l.live?'14:50 正式信号 · 已锁定':l.day===data.checked_at?.slice(0,10)?'今日信号':'最近信号';
+    const detail=l.preview?(waiting?'当前无符合条件的股票，空仓观察':'14:50 确认'):waiting?'未达入选条件':l.name ? l.code+' · '+(l.state==='pending'?'已模拟买入，下一交易日 14:50 卖出':stateText[l.state]) : l.decision;
+    const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?(waiting?'盘中预选 · 当前空仓':'盘中预选 · 可能变化'):l.live?'14:50 正式信号 · 已锁定':l.day===data.checked_at?.slice(0,10)?'今日信号':'最近信号';
     const stamp=l.price_at || l.quote_at || [l.day,l.time].filter(Boolean).join(' ');
     $('signal').innerHTML=`
       <div><div class="sub">${title}</div>
@@ -248,8 +248,11 @@
       $('workspace').hidden=false;
       const stale=data.as_of<data.target || data.daily_error;
       const missing=data.mode==='dashboard' && !data.latest.live && data.as_of<data.checked_at?.slice(0,10);
+      const currentLive=data.latest?.live && data.latest?.day===data.target;
       const message=data.sample_error || (missing&&!data.sampling&&data.checked_at.slice(11,16)>'14:50')
         ? '最新分时行情尚未核实，等待更新。'
+        : data.sampling && data.mode==='preview' ? '盘中计算中，暂未出信号。符合条件时会自动显示股票。'
+        : currentLive ? (data.sampling?'正在更新盘中行情，当前结果保持不变':'')
         : stale?(!staticPage && data.updating?'正在更新行情':'等待行情更新')+'，当前结算至 '+data.as_of:'';
       $('notice').hidden=!message;
       $('notice').textContent=message;
