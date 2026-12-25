@@ -156,7 +156,12 @@
     const pending = validBuy && trade.state === 'pending';
     const filled = validBuy && trade.state === 'filled' && datePattern.test(trade.sell_day)
       && trade.buy_day < trade.sell_day && Number.isFinite(trade.sell) && trade.sell > 0 && Number.isFinite(trade.net);
-    const located = pending || filled;
+    const signal = validBuy && trade.live && !pending && !filled;
+    const located = pending || filled || signal;
+    const eventTime = trade?.live && /^\d\d:\d\d$/.test(trade.time) ? trade.time : '14:50';
+    const marker = signal ? (trade.preview ? '预选' : '信号') : '买';
+    const status = pending ? '待卖出' : trade?.preview ? '盘中预选' :
+      trade?.state==='unfilled' ? '未成交' : '待核验';
     window.closeStockChart();
     addStyles();
     const dialog = document.createElement('dialog');
@@ -170,7 +175,7 @@
             <span class="pc-adjust">日线</span>
           </div>
           <div class="pc-ranges" role="group" aria-label="图表区间" hidden>
-            ${located ? `<button data-days="36" aria-pressed="true">交易附近</button>
+            ${located ? `<button data-days="36" aria-pressed="true">${signal?'信号附近':'交易附近'}</button>
               <button data-days="5" aria-pressed="false" hidden>5 分钟</button>
               <button data-days="0" aria-pressed="false">完整日线</button>`
               : [60,120,250].map(d => `<button data-days="${d}" aria-pressed="${d === 60}">${d} 日</button>`).join('')}
@@ -180,8 +185,8 @@
         <div class="pc-status" role="status"><span>正在读取本地日线…</span><button hidden>重试</button></div>
         <div class="pc-content" hidden>
           <div class="pc-trade" hidden>
-            <button class="pc-buy" title="定位买入"><b>买</b><span></span><b class="pc-value"></b></button>
-            ${pending ? '<span class="pc-pending">待卖出</span>' : `
+            <button class="pc-buy" title="定位${marker}"><b>${marker}</b><span></span><b class="pc-value"></b></button>
+            ${pending || signal ? `<span class="pc-pending">${status}</span>` : `
               <button class="pc-sell" title="定位卖出"><b>卖</b><span></span><b class="pc-value"></b></button>
               <span class="pc-net">净收益<b></b></span>`}
           </div>
@@ -212,7 +217,7 @@
       if(!raw || !chart?.layers?.length || chart.as_of>trade.buy_day)return;
       const colors=['#1381e6','#e47518','#099b85','#ce4a8d','#885ed5','#478a23','#a45d38','#7186a7'];
       const dates=new Map(all.map((b,i)=>[b.day,i]));
-      find('.pc-layers small').textContent='画线截至 '+chart.as_of.slice(5)+(chart.as_of===trade.buy_day?' 14:50':' 收盘');
+      find('.pc-layers small').textContent='画线截至 '+chart.as_of.slice(5)+(chart.as_of===trade.buy_day?' '+eventTime:' 收盘');
       for(const item of chart.layers) {
         const shapes=item.shapes.map(s=>({...s,i:dates.get(s.start),j:dates.get(s.end)}))
           .filter(s=>s.i<s.j && s.end<=chart.as_of && Number.isFinite(s.a) && Number.isFinite(s.b));
@@ -259,14 +264,14 @@
       }).join('');
     }
     const events = [];
-    if (located) events.push({key:'buy', label:'买', date:trade.buy_day, value:trade.buy, color:'var(--pc-red)'});
+    if (located) events.push({key:'buy', label:marker, date:trade.buy_day, value:trade.buy, color:'var(--pc-red)'});
     if (filled) events.push({key:'sell', label:'卖', date:trade.sell_day, value:trade.sell, color:'var(--pc-green)'});
     const position = event => bars.findIndex(bar => bar.day === event.date + (days === 5 ? ' 14:50' : ''));
     if (located) {
       find('.pc-trade').hidden = false;
       for (const event of events) {
         const selector = '.pc-' + event.key;
-        find(selector + ' span').textContent = event.date + ' 14:50';
+        find(selector + ' span').textContent = event.date + ' ' + eventTime;
         find(selector + ' .pc-value').textContent = '¥' + price(event.value);
         find(selector).onclick = () => {
           const i = position(event);
@@ -323,12 +328,13 @@
       const missing = find('.pc-missing');
       missing.hidden = marks.length === events.length;
       missing.textContent = missing.hidden ? '' : '当前区间缺少对应行情，仅标注可核验的交易时间。';
-      find('.pc-adjust').textContent = intraday ? '5 分钟 · 原价' : raw ? '日线 · 原价' : '日线 · 前复权';
+      find('.pc-adjust').textContent = intraday ? '5 分钟 · 原价' : raw ? (trade?.live?'盘中日线 · 原价':'日线 · 原价') : '日线 · 前复权';
       const w = plot.clientWidth, h = plot.clientHeight;
       const top = marks.length ? 34 : 14, bottom = Math.floor((h - 26) * .76) - (marks.length ? 18 : 0);
       const base = h - 23, volumeTop = bottom + (marks.length ? 38 : 21);
       const maxVolume = Math.max(1, ...bars.map(row => row.volume));
       const values = bars.flatMap(bar => [bar.high, bar.low, ...periods.map(n => bar[n])]).filter(Number.isFinite);
+      for(const mark of marks)values.push(mark.value);
       tools.hidden=intraday||!layers.length;
       const activeLayers=intraday?[]:visibleLayers();
       for(const layer of activeLayers)for(const s of layer.shapes)values.push(s.a,s.b);
@@ -393,7 +399,7 @@
       for (const mark of marks) {
         const bar = bars[mark.i], xx = x(mark.i);
         const text = mark.label + ' ' + (intraday ? '14:50' : mark.date.slice(5));
-        const width = 68, left = Math.max(0, Math.min(right - width, xx - width / 2));
+        const width = signal ? 82 : 68, left = Math.max(0, Math.min(right - width, xx - width / 2));
         const isBuy = mark.key === 'buy';
         const labelY = isBuy ? bottom + 18 : top - 18;
         // A historical fill is unadjusted. Never plot it against an adjusted price scale.
@@ -479,6 +485,9 @@
       raw = located && data.bars.every(bar => ['open','high','low','close'].every(k => Number(bar['raw_' + k]) > 0));
       all = prepare(data.bars, false, raw);
       if (!all.length) throw new Error();
+      if(pending && trade.live && all.at(-1).day===trade.buy_day){
+        find('.pc-pending').textContent='信号价 ¥'+price(all.at(-1).close)+' · 待卖出';
+      }
       if(located)initLayers(data.stocky?.[trade.buy_day]);
       if (located && Array.isArray(data.minutes)) {
         // Static exports combine every trade in a single file per ticker.

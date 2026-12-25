@@ -205,8 +205,9 @@
       const l=data.latest;
       const trade=btn.dataset.buyDay
         ? visible.find(r=>r.buy_day===btn.dataset.buyDay && r.code===btn.dataset.code)
-        : l.state==='pending' && l.code===btn.dataset.code && l.day<=data.as_of
-          ? {state:l.state, code:l.code, buy_day:l.day, buy:l.price} : undefined;
+        : (l.live || l.state==='pending') && l.code===btn.dataset.code
+          ? {state:l.state, code:l.code, buy_day:l.day, buy:l.price, preview:l.preview,
+              time:(l.price_at||l.quote_at)?.slice(11,16)||l.time, live:l.live} : undefined;
       window.openStockChart(btn.dataset.code,btn.dataset.name,trade);
     }
     if(btn.dataset.step){
