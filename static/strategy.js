@@ -98,6 +98,20 @@
   function signal() {
     clearTimeout(cutoffTimer);
     const l=data.latest;
+    const beijing=new Date(Date.now()+8*3600000);
+    const weekend=beijing.getUTCDay()%6===0;
+    const p=data.previous || (data.rows.at(-1)?.state==='filled' &&
+      data.rows.at(-1).sell_day===l.day ? data.rows.at(-1) : null);
+    const prior=$('previous');
+    prior.hidden=!p;
+    if(p){
+      const settled=p.state==='filled', estimate=p.state==='estimate';
+      prior.innerHTML=`<strong>${settled?'上一笔已结算':estimate?'上一笔预估':'上一笔持仓'}</strong>
+        <b>${esc(p.name)} · ${esc(p.code)}</b><span>${esc(p.buy_day.slice(5))} 买入 ¥${money(p.buy)}</span>`+
+        (settled||estimate ? `<span>${esc(p.sell_day.slice(5))} 14:50 ${estimate?'报价':'卖出'} ¥${money(p.sell)}</span>
+         <b class="${tone(p.net)}">${estimate?'预估净收益':'净收益'} ${pct(p.net)}</b>${estimate?'<span>盘后核验，暂未计入统计</span>':''}`
+         : p.state==='checking'?'<span>正在核验卖出行情</span>':'<span>下一交易日 14:50 模拟卖出</span>');
+    }
     const cutoff=Date.parse(l.day+'T14:50:00+08:00');
     const remaining=cutoff-Date.now();
     if(l.preview && remaining>0){
@@ -110,14 +124,14 @@
       return;
     }
     const waiting=l.state==='idle';
-    const label=waiting?'空仓':(l.name || stateText[l.state] || '等待更新');
+    const label=waiting?(p?.state==='pending'?'暂无新票':'空仓'):(l.name || stateText[l.state] || '等待更新');
     const detail=l.preview?(waiting?'当前无符合条件的股票，空仓观察':'14:50 确认'):waiting?'未达入选条件':l.name ? l.code+' · '+(l.state==='pending'?'已模拟买入，下一交易日 14:50 卖出':stateText[l.state]) : l.decision;
     const title=l.legacy_code?'增强版回放（旧版 '+esc(l.legacy_code)+' 不计入）':l.preview?(waiting?'盘中预选 · 当前空仓':'盘中预选 · 可能变化'):l.live?'14:50 正式信号 · 已锁定':l.day===data.checked_at?.slice(0,10)?'今日信号':'最近信号';
     const stamp=l.price_at || l.quote_at || [l.day,l.time].filter(Boolean).join(' ');
     $('signal').innerHTML=`
-      <div><div class="sub">${title}</div>
+      <div><div class="sub">${weekend && !l.preview?'周末休市 · '+esc(l.day)+' 信号':p?.state==='pending'&&waiting?'盘中预选':title}</div>
         <div class="side"><h2>${l.code?`<button data-code="${esc(l.code)}" data-name="${esc(l.name)}">${esc(label)} ↗</button>`:esc(label)}</h2>
-        <span>${esc(detail)}</span></div>${l.code?opinionButton(l.code,l.name):''}</div>
+        <span>${esc(p?.state==='pending'&&waiting?'上一笔仍持有':detail)}</span></div>${l.code?opinionButton(l.code,l.name):''}</div>
       <div class="time">${staticPage && (l.price_at || l.quote_at) ? '采样 ' : ''}${esc(stamp || '等待更新')}<span>${l.price?(l.preview?'现价':l.state==='pending'?'模拟买入价':'信号价')+' ¥'+money(l.price):'北京时间'}</span></div>`;
   }
   function periodStart(end, length) {
