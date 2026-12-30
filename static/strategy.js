@@ -100,6 +100,19 @@
     const l=data.latest;
     const beijing=new Date(Date.now()+8*3600000);
     const weekend=beijing.getUTCDay()%6===0;
+    const today=beijing.toISOString().slice(0,10);
+    const minute=beijing.getUTCHours()*60+beijing.getUTCMinutes();
+    const trading=!weekend && ((minute>=570&&minute<690)||(minute>=780&&minute<890));
+    const sampled=Date.parse((l.quote_at||l.price_at||'').replace(' ','T')+'+08:00');
+    const oldDay=!weekend && minute>=570 && l.day<today && data.checked_at?.slice(0,10)<today;
+    const expired=trading && l.preview && l.live && Date.now()-sampled>10*60000;
+    if(oldDay || expired || (minute>=570 && !weekend && l.preview && l.live===false && minute<890)){
+      $('previous').hidden=true;
+      const delay=oldDay?'最新数据停在 '+esc(l.day):expired?'上次采样 '+esc(l.quote_at||l.price_at):
+        data.as_of<data.target?'正在补齐 '+esc(data.target)+' 的行情':'尚未取得本次行情';
+      $('signal').innerHTML=`<div><div class="sub">行情状态</div><div class="side"><h2>${oldDay||expired?'数据已过期':'数据未就绪'}</h2><span>${delay}，暂无有效选股结果</span></div></div>`;
+      return;
+    }
     const p=data.previous || (data.rows.at(-1)?.state==='filled' &&
       data.rows.at(-1).sell_day===l.day ? data.rows.at(-1) : null);
     const prior=$('previous');
@@ -253,6 +266,11 @@
         return;
       }
       // A delayed CDN response must never roll a confirmed pick back to a preview.
+      if(staticPage && data?.checked_at && next.checked_at<data.checked_at){
+        signal();
+        timer=setTimeout(load,60000);
+        return;
+      }
       if(data?.latest.live && !data.latest.preview && data.latest.day===next.latest.day &&
          (next.latest.preview || next.latest.code!==data.latest.code || next.checked_at<data.checked_at)){
         timer=setTimeout(load,staticPage?60000:20000);
@@ -263,7 +281,7 @@
       $('workspace').hidden=false;
       const stale=data.as_of<data.target || data.daily_error;
       const missing=data.mode==='dashboard' && !data.latest.live && data.as_of<data.checked_at?.slice(0,10);
-      const currentLive=data.latest?.live && data.latest?.day===data.target;
+      const currentLive=data.latest?.live && data.latest?.day===data.checked_at?.slice(0,10);
       const message=data.sample_error || (missing&&!data.sampling&&data.checked_at.slice(11,16)>'14:50')
         ? '最新分时行情尚未核实，等待更新。'
         : data.sampling && data.mode==='preview' ? '盘中计算中，暂未出信号。符合条件时会自动显示股票。'
@@ -292,6 +310,7 @@
       const delay=tracking?2000:data.mode==='preview'?60000:intraday?20000:stale?45000:300000;
       timer=setTimeout(()=>load(tracking || data.updating),delay);
     }catch{
+      if(data)signal();
       $('notice').hidden=false;
       $('notice').innerHTML=(data?'更新暂时不可用，仍显示上次数据。':'暂时无法读取尾盘记录。')+' <button>重试</button>';
       $('notice').querySelector('button').onclick=load;
